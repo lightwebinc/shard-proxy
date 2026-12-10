@@ -1075,9 +1075,54 @@ This product includes third-party software, distributed under the terms
 of their respective licenses. Each dependency retains its own copyright;
 this notice does not modify those licenses.
 
-  github.com/cespare/xxhash/v2      MIT License
-  github.com/redis/go-redis/v9      BSD 2-Clause License
-  github.com/alicebob/miniredis/v2  MIT License (tests only)
+  github.com/aerospike/aerospike-client-go/v8   Apache License 2.0
+  github.com/cenkalti/backoff/v5                MIT License
+  github.com/cespare/xxhash/v2                  MIT License
+  github.com/go-logr/logr                       Apache License 2.0
+  github.com/go-logr/stdr                       Apache License 2.0
+  github.com/google/uuid                        BSD License
+  github.com/grpc-ecosystem/grpc-gateway/v2     BSD License
+  github.com/redis/go-redis/v9                  BSD License
+  github.com/shirou/gopsutil/v4                 BSD License
+  github.com/tklauser/go-sysconf                BSD License
+  github.com/tklauser/numcpus                   Apache License 2.0
+  github.com/yuin/gopher-lua                    MIT License
+  go.opentelemetry.io/auto/sdk                  Apache License 2.0
+  go.opentelemetry.io/otel                      Apache License 2.0, BSD License
+  go.opentelemetry.io/otel/exporters/otlp/otlptrace
+                                                Apache License 2.0, BSD License
+  go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc
+                                                Apache License 2.0, BSD License
+  go.opentelemetry.io/otel/log                  Apache License 2.0, BSD License
+  go.opentelemetry.io/otel/metric               Apache License 2.0, BSD License
+  go.opentelemetry.io/otel/sdk                  Apache License 2.0, BSD License
+  go.opentelemetry.io/otel/trace                Apache License 2.0, BSD License
+  go.opentelemetry.io/proto/otlp                Apache License 2.0
+  go.uber.org/atomic                            MIT License
+  golang.org/x/net                              BSD License
+  golang.org/x/sync                             BSD License
+  golang.org/x/sys                              BSD License
+  golang.org/x/text                             BSD License
+  google.golang.org/genproto/googleapis/api     Apache License 2.0
+  google.golang.org/genproto/googleapis/rpc     Apache License 2.0
+  google.golang.org/grpc                        Apache License 2.0
+  google.golang.org/protobuf                    BSD License
+  gopkg.in/yaml.v3                              MIT License, Apache License 2.0
+
+The list is every module this library's packages link in a Linux or
+FreeBSD build (a FreeBSD build links a subset of the Linux one); a
+binary that imports only some of those packages may link fewer. Each
+module's full license text, and the NOTICE file a module ships
+(Apache-2.0 section 4(d) asks that its attribution notices travel with
+the code), is reproduced verbatim in LICENSE-THIRD-PARTY. That file is
+GENERATED from what the packages link in a Linux build rather than
+maintained by hand, and CI fails when it is stale; if this list and that
+file ever differ, the file is the current one.
+
+Every one of those licenses requires its own text to reach whoever
+receives a binary, not only whoever receives source, and static linking
+discards the modules' own license files, so LICENSE-THIRD-PARTY and this
+NOTICE must travel with any binary built from this library.
 
 =========================================================================
 
