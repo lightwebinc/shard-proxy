@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   vuln:
-    uses: lightwebinc/ci/.github/workflows/go-dagger.yml@5e3a118fc997d254cbc49b9bf14c4fd3ec3974d0 # v0.7.2
+    uses: lightwebinc/ci/.github/workflows/go-dagger.yml@7a61e80500dcc2f6ae0c6a638e4cb5c974488078 # v0.7.3
     with:
       target: ci-vuln
       common-ref: main
