@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   ci:
-    uses: lightwebinc/ci/.github/workflows/go-dagger.yml@7a61e80500dcc2f6ae0c6a638e4cb5c974488078 # v0.7.3
+    uses: lightwebinc/ci/.github/workflows/go-dagger.yml@3154f4c8e5e364b63ae57f8ea3d2e312fcaa3a5f # v0.8.0
 
   e2e:
     name: e2e (host)
