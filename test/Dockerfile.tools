@@ -1,4 +1,4 @@
-FROM golang:1.26 AS builder
+FROM ghcr.io/lightwebinc/mirror/golang:1.26@sha256:beb0e9e57487e4074c596278752423e349ea7da05b9c262ccc4c9015ef269b57 AS builder
 
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -8,7 +8,7 @@ COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -o /send-test-frames ./cmd/send-test-frames/ && \
     CGO_ENABLED=0 go build -trimpath -o /recv-test-frames ./cmd/recv-test-frames/
 
-FROM ubuntu:24.04
+FROM ghcr.io/lightwebinc/mirror/ubuntu:24.04@sha256:9c12610b11caeddfe144633d0d82d36611755d003932d7248a7c988d82683e56
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
