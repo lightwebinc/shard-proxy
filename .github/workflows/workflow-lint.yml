@@ -15,4 +15,4 @@ permissions:
 
 jobs:
   workflow-lint:
-    uses: lightwebinc/ci/.github/workflows/workflow-lint.yml@3154f4c8e5e364b63ae57f8ea3d2e312fcaa3a5f # v0.8.0
+    uses: lightwebinc/ci/.github/workflows/workflow-lint.yml@5de03747eaeb8385fde504087a3e78c0e221d2df # v0.8.1
