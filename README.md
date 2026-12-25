@@ -20,6 +20,8 @@ BRC-127 SubtreeGroupAnnounce datagrams to the control-plane multicast group.
 Opt-in BRC-142 coalescing packs many small transactions into a single bundle
 datagram at the origin edge to cut egress packets-per-second.
 
+![shard-proxy takes transactions and BEEF records from senders, picks a multicast group for each and sends it to that group's subscribers](docs/figures/data-path.svg)
+
 Inspiration: [Multicast within Multicast: Anycast](https://singulargrit.substack.com/p/multicast-within-multicast-anycast), [Multicast as the Only Viable Architecture](https://singulargrit.substack.com/p/multicast-as-the-only-viable-architecture)
 
 ```text

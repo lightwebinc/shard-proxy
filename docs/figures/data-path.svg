@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif">
+  <title id="t">shard-proxy: transactions onto multicast groups</title>
+  <desc id="d">Senders hand transactions and BEEF records to shard-proxy over TCP or UDP, and a miner pushes blocks and subtree data on privileged lanes. The proxy derives a multicast group from each transaction ID or BEEF topic ID, numbers each flow and sends the bytes unchanged. Subscribers receive the groups they joined.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#9aa3b5"/>
+    </marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#5b93f5"/>
+    </marker>
+    <style>
+      .box { fill: #14171e; stroke: #4a5366; stroke-width: 1.5; }
+      .node { fill: #0b1426; stroke: #5b93f5; stroke-width: 1.5; }
+      .key { fill: #2f6fde; }
+      .h { font-size: 15px; font-weight: 650; fill: #eef1f7; }
+      .s { font-size: 12.5px; fill: #b4bccb; }
+      .w { font-size: 15px; font-weight: 650; fill: #ffffff; }
+      .wb { font-size: 12px; font-weight: 500; fill: #ffffff; }
+      .lab { font-size: 12px; fill: #b4bccb; }
+      .line { stroke: #9aa3b5; stroke-width: 1.6; fill: none; }
+      .plane { stroke: #5b93f5; stroke-width: 2.4; fill: none; }
+    </style>
+  </defs>
+  <rect width="960" height="400" fill="#000000"/>
+
+  <!-- senders -->
+  <rect class="box" x="24" y="70" width="190" height="86" rx="12"/>
+  <text class="h" x="40" y="100">Senders</text>
+  <text class="s" x="40" y="120">transactions and BEEF</text>
+  <text class="s" x="40" y="137">records, TCP or UDP</text>
+
+  <!-- miner -->
+  <rect class="box" x="24" y="244" width="190" height="86" rx="12"/>
+  <text class="h" x="40" y="274">Miner</text>
+  <text class="s" x="40" y="294">blocks and subtree data</text>
+  <text class="s" x="40" y="311">on privileged push lanes</text>
+
+  <path class="line" d="M214 113H240V170H266" marker-end="url(#a)"/>
+  <path class="line" d="M214 287H240V230H266" marker-end="url(#a)"/>
+
+  <!-- proxy -->
+  <rect class="key" x="270" y="120" width="190" height="160" rx="12"/>
+  <text class="w" x="286" y="152">shard-proxy</text>
+  <text class="wb" x="286" y="178">reads the transaction ID,</text>
+  <text class="wb" x="286" y="196">picks its multicast group,</text>
+  <text class="wb" x="286" y="214">numbers each flow,</text>
+  <text class="wb" x="286" y="232">sends the bytes</text>
+  <text class="wb" x="286" y="250">unchanged</text>
+
+  <!-- multicast out -->
+  <path class="plane" d="M460 200H536" marker-end="url(#b)"/>
+  <path class="plane" d="M498 200V78H536" marker-end="url(#b)"/>
+  <path class="plane" d="M498 200V322H536" marker-end="url(#b)"/>
+
+  <rect class="node" x="540" y="40" width="180" height="76" rx="12"/>
+  <text class="h" x="556" y="68">Shard groups</text>
+  <text class="s" x="556" y="88">transactions, by the</text>
+  <text class="s" x="556" y="104">top bits of their ID</text>
+
+  <rect class="node" x="540" y="162" width="180" height="76" rx="12"/>
+  <text class="h" x="556" y="190">BEEF groups</text>
+  <text class="s" x="556" y="210">BEEF records,</text>
+  <text class="s" x="556" y="226">by their topic ID</text>
+
+  <rect class="node" x="540" y="284" width="180" height="76" rx="12"/>
+  <text class="h" x="556" y="312">Control groups</text>
+  <text class="s" x="556" y="332">blocks, subtree data,</text>
+  <text class="s" x="556" y="348">group announcements</text>
+
+  <!-- subscribers -->
+  <path class="line" d="M720 200H776" marker-end="url(#a)"/>
+  <path class="line" d="M720 78H748V180H776" marker-end="url(#a)"/>
+  <path class="line" d="M720 322H748V220H776" marker-end="url(#a)"/>
+  <rect class="box" x="780" y="150" width="160" height="100" rx="12"/>
+  <text class="h" x="796" y="182">Subscribers</text>
+  <text class="s" x="796" y="204">each receives the</text>
+  <text class="s" x="796" y="221">groups it joined</text>
+
+  <text class="lab" x="24" y="386">The proxy sends each frame as UDP multicast to an IPv6 group; the multicast network carries it to that group's subscribers.</text>
+</svg>
