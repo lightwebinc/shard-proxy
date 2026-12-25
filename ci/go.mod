@@ -4,7 +4,7 @@ go 1.26.1
 
 require (
 	dagger.io/dagger v0.21.12 // indirect
-	github.com/lightwebinc/ci v0.8.1
+	github.com/lightwebinc/ci v0.8.3
 )
 
 require (
