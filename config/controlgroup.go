@@ -7,56 +7,33 @@ import (
 	"github.com/lightwebinc/shard-common/shard"
 )
 
-// Control-plane group compatibility (BRC-126 §Beacon Scopes, BRC-129
+// Control-plane group derivation (BRC-126 §Beacon Scopes, BRC-129
 // §Source Mode and Address Range).
 //
-// Both BRCs require the control-plane groups to take the source-specific
-// FF3x prefix when the fabric runs SSM: FF35::B:FFFD at site scope,
-// FF3E::B:FFFD at global scope. In this proxy that is index 0xFFFD: the
-// BRC-126 ADVERT beacon and the BRC-139 shard manifest share that group
-// address, and the manifest consumer's beacon-receive socket joins it. A
-// legacy peer derives the any-source FF0x prefix for it whatever
-// -source-mode says, even though the data plane in the same process derives
-// FF3x correctly via [shard.Prefix].
+// The control-plane groups sit in the FF0X::B block at index 0xFFFD, which
+// the BRC-126 ADVERT beacon and the BRC-139 shard manifest share:
+// FF05::B:FFFD at site scope, FF0E::B:FFFD at global scope. Under
+// -source-mode=ssm the group address is the same and receivers join it as
+// (S,G) with the configured sources. [shard.Prefix] returns the same prefix
+// as the any-source scope table at site and global scope.
 //
-// Correcting that moves a live group address, so it is a flag day: a
-// listener joined to FF35::B:FFFD hears nothing from a retry endpoint still
-// advertising into FF05::B:FFFD, and a beacon that lands on the wrong group
-// raises no error anywhere: the symptom is silence. This switch exists
-// only to make that transition ordered and observable. It is temporary:
-// once every peer runs "derived" the flag and this file go away.
-//
-// ROLLOUT ORDER (the same note is in shard-listener, retry-endpoint and
-// shard-manifest):
-//
-//  1. Roll RECEIVERS (shard-listener, shard-proxy). Their default is
-//     "both", so an upgraded receiver joins FF0x AND FF3x and hears
-//     un-upgraded and upgraded senders alike. No config change is needed
-//     and there is no window in which discovery stops.
-//  2. Roll SENDERS (retry-endpoint, shard-manifest). Their default is
-//     "asm-only", so upgrading the binary does not move the wire.
-//  3. One converge sets the SENDERS to "derived". Beacons and manifests
-//     move to FF3x, which every receiver from step 1 already joined.
-//  4. After a soak, one converge sets the RECEIVERS to "derived", dropping
-//     the legacy join.
-//
-// Setting a sender to "derived" before step 1 has covered every receiver is
-// the one ordering that silently strands a peer. The defaults are picked so
-// that doing nothing but upgrading binaries can never produce it.
-//
-// Under -source-mode=asm every mode collapses to the same single FF0x
-// prefix, so this flag is a no-op for an ASM deployment.
+// -control-group-compat therefore resolves to one group in every mode:
+// "asm-only", "both" and "derived" all yield the same single prefix. The
+// flag is kept so existing configs still parse. Under "derived" with
+// -source-mode=ssm, a scope with no SSM control group (link, org) is a
+// config error.
 const (
-	// ControlGroupASMOnly always derives the any-source FF0x prefix from
-	// the scope table, ignoring -source-mode. The legacy behavior.
+	// ControlGroupASMOnly always derives the any-source FF0X prefix from
+	// the scope table, ignoring -source-mode.
 	ControlGroupASMOnly = "asm-only"
 
-	// ControlGroupBoth derives both prefixes. A receiver joins both; a
-	// sender emits to both. Transition value.
+	// ControlGroupBoth derives both prefixes (the scope-table prefix and the
+	// derived one) and deduplicates them; at site and global scope they
+	// are the same FF0X::B group.
 	ControlGroupBoth = "both"
 
 	// ControlGroupDerived derives the prefix from (-source-mode, scope)
-	// per BRC-126/BRC-129. Conformant; the end state.
+	// per BRC-126/BRC-129.
 	ControlGroupDerived = "derived"
 )
 
@@ -66,20 +43,19 @@ var ControlGroupCompatValues = []string{ControlGroupASMOnly, ControlGroupBoth, C
 
 // ControlGroupPrefixes returns the upper-16-bit multicast prefixes the
 // control-plane groups (index 0xFFFD) are derived from, in the order they
-// should be joined or sent to: the legacy FF0x prefix first, the derived
-// prefix second, deduplicated when they coincide.
+// should be joined or sent to: the scope-table prefix first, the derived
+// prefix second, deduplicated when they coincide (at site and global scope
+// they always do).
 //
 // The SSM prefix comes from [shard.Prefix], the same helper the data plane
 // uses to build Config.MCPrefix; the scope table below is only consulted
 // for the any-source form, which it already held.
 //
-// BRC-129 defines SSM control groups at site and global scope only (FF35
-// and FF3E); "link" and "org" have no SSM control group. Under "derived"
-// (an explicit request for the conformant address) asking for one at such a
-// scope is a config error rather than a silent fall back to FF0x. Under
-// "both" it degrades to the any-source prefix alone, so the receiver-safe
-// default can never turn a binary upgrade into a startup failure. Under ASM
-// all four scope names keep working exactly as before.
+// BRC-129 defines SSM control groups at site and global scope only (FF05::B
+// and FF0E::B); "link" and "org" have no SSM control group. Under "derived"
+// asking for one at such a scope is a config error. Under
+// "both" it yields the scope-table prefix. Under ASM all four scope names
+// yield the scope-table prefix.
 func ControlGroupPrefixes(compat, sourceMode, scopeName string) ([]uint16, error) {
 	asm, ok := Scopes[scopeName]
 	if !ok {
@@ -88,8 +64,7 @@ func ControlGroupPrefixes(compat, sourceMode, scopeName string) ([]uint16, error
 
 	switch compat {
 	case ControlGroupASMOnly:
-		// Never consults -source-mode: this is the pre-fix wire, kept
-		// byte-for-byte so an un-upgraded peer is still reachable.
+		// Never consults -source-mode.
 		return []uint16{asm}, nil
 	case ControlGroupBoth, ControlGroupDerived:
 	default:
@@ -102,17 +77,12 @@ func ControlGroupPrefixes(compat, sourceMode, scopeName string) ([]uint16, error
 		sc, err := shard.ParseScope(scopeName)
 		switch {
 		case err != nil && compat == ControlGroupDerived:
-			// Strict: the operator asked for the conformant address and
-			// there isn't one at this scope. Say so rather than emitting
-			// FF0x under a flag named "derived".
+			// BRC-129 has no SSM control group at this scope.
 			return nil, fmt.Errorf("-control-group-compat=derived with -source-mode=ssm needs a scope BRC-129 "+
 				"defines an SSM control group for (site|global), got %q", scopeName)
 		case err != nil:
-			// Permissive: "both" means every form that exists, and at this
-			// scope only the any-source one does. Falling back here is what
-			// keeps the receiver-safe default from turning a binary upgrade
-			// into a startup failure; the resolved group list is logged at
-			// startup, so the outcome is visible.
+			// "both": only the scope-table form exists at this scope; the
+			// resolved group list is logged at startup.
 		default:
 			p, perr := shard.Prefix(shard.SourceModeSSM, sc)
 			if perr != nil {
@@ -132,9 +102,8 @@ func ControlGroupPrefixes(compat, sourceMode, scopeName string) ([]uint16, error
 // beacon join (BRC-129 index 0xFFFD) from -control-group-compat, -source-mode
 // and -manifest-beacon-scope.
 //
-// The proxy is a RECEIVER on this group, so its default is "both": an upgraded
-// proxy hears an un-upgraded shard-manifest on FF0x and an upgraded one on
-// FF3x, which is what lets the senders move in step 3 without stranding it.
+// The proxy is a RECEIVER on this group; its default is "both", which
+// resolves to the single FF0X::B:FFFD group at site and global scope.
 func (c *Config) ManifestBeaconGroupPrefixes() ([]uint16, error) {
 	return ControlGroupPrefixes(c.ControlGroupCompat, c.SourceMode, c.AutoConfigBeaconScope)
 }

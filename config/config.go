@@ -108,7 +108,7 @@ type Config struct {
 	MCScope     string // "site" | "global"; see shard.Scope. Legacy values "link"/"org" are still accepted in ASM mode.
 	MCPrefix    uint16 // Derived from (SourceMode, MCScope): upper 16 bits of the IPv6 group address
 	MCGroupID   uint16 // IANA group-id occupying bytes 12–13 (default 0x000B)
-	SourceMode  string // "asm" (default) | "ssm"; selects ASM (FF0x) vs SSM (FF3x) addressing per RFC 4607
+	SourceMode  string // "asm" (default) | "ssm"; selects any-source vs source-specific (S,G) joins on FF0X::B per RFC 4607
 	BindSource  string // Optional IPv6 literal; when SSM is enabled each proxy replica MUST bind a distinct source IPv6 so receivers can pre-declare it in (S,G) joins
 	StampSource bool   // When true (default), the proxy AUTHORITATIVELY stamps the BRC HashKey from the OBSERVED packet source IP (overriding any value the sender supplied) so the per-flow identity is the real ingress source. This is what makes own-traffic exclusion per-consumer in a collapsed/direct-ingress edge (the proxy sees each consumer's distinct source). Set false ONLY when the proxy sits behind a load balancer / proxy that rewrites the source (every consumer would then appear as the LB's address); there the upstream-supplied HashKey is trusted instead.
 
@@ -205,9 +205,9 @@ type Config struct {
 	AutoConfigHysteresis  time.Duration // 0 ⇒ 2 × AnnounceInterval
 	AutoConfigBeaconScope string        // "" ⇒ inherit MCScope
 	// ControlGroupCompat selects which prefix the control-plane group
-	// (BRC-129 index 0xFFFD) is derived from during the FF0x→FF3x
-	// transition: asm-only | both | derived. See controlgroup.go. The
-	// proxy is a receiver on that group, so the default is "both".
+	// (BRC-129 index 0xFFFD) is derived from: asm-only | both | derived.
+	// All three resolve to the same FF0X::B group at site and global
+	// scope; see controlgroup.go. The default is "both".
 	ControlGroupCompat       string
 	AutoConfigBeaconPort     int           // default 9001 (BRC-139 manifest port)
 	AutoConfigLiveResharding bool          // opt-in Successor dual-emit bridging (default: observe only; the proxy never restarts itself)
@@ -264,7 +264,7 @@ func Load() (*Config, error) {
 	flag.StringVar(&c.MCScope, "scope", envStr("MC_SCOPE", "site"),
 		"multicast scope: link | site | org | global (site|global also accepted in SSM mode)")
 	flag.StringVar(&c.SourceMode, "source-mode", envStr("SOURCE_MODE", "asm"),
-		"multicast addressing model: asm | ssm (SSM uses FF3x::/32 per RFC 4607; requires PIM-SSM in fabric)")
+		"multicast addressing model: asm | ssm (SSM joins (S,G) on FF0X::B per RFC 4607; requires PIM-SSM in fabric with FF0X::B in its SSM range)")
 	flag.StringVar(&c.BindSource, "bind-source", envStr("BIND_SOURCE", ""),
 		"optional IPv6 literal to bind for multicast egress (required and MUST be unique per replica when source-mode=ssm)")
 	flag.BoolVar(&c.StampSource, "stamp-source", envBool("STAMP_SOURCE", true),
@@ -341,9 +341,9 @@ func Load() (*Config, error) {
 	flag.DurationVar(&c.AutoConfigHysteresis, "pilot-hysteresis", envDuration("PILOT_HYSTERESIS", 0),
 		"hysteresis window before adoption; 0 ⇒ 2 × AnnounceInterval of the candidate manifest")
 	flag.StringVar(&c.ControlGroupCompat, "control-group-compat", envStr("CONTROL_GROUP_COMPAT", ControlGroupBoth),
-		"control-plane group prefix during the FF0x->FF3x transition: "+
-			"asm-only (pre-fix wire) | both (join legacy and derived; default, receiver-safe) | "+
-			"derived (BRC-126/BRC-129 conformant). Temporary; see docs/configuration.md")
+		"control-plane group prefix derivation: "+
+			"asm-only (scope table) | both (scope table and derived, deduplicated; default) | "+
+			"derived (BRC-126/BRC-129). All yield FF0X::B:FFFD; see docs/configuration.md")
 	flag.StringVar(&c.AutoConfigBeaconScope, "manifest-beacon-scope", envStr("MANIFEST_BEACON_SCOPE", ""),
 		"multicast scope for the beacon-group join; empty ⇒ inherit -scope")
 	flag.IntVar(&c.AutoConfigBeaconPort, "manifest-beacon-port", envInt("MANIFEST_BEACON_PORT", 9001),
@@ -412,7 +412,7 @@ func Load() (*Config, error) {
 	// Resolve multicast scope + source-mode → upper-16-bit prefix.
 	//
 	// SSM uses the shared shard.Prefix() helper, which enforces RFC 8815
-	// (no inter-domain ASM) and yields FF35 / FF3E for SSM. ASM at the
+	// (no inter-domain ASM) and yields FF05 / FF0E for SSM. ASM at the
 	// legacy "link"/"org" scopes is preserved via the Scopes map.
 	switch strings.ToLower(c.SourceMode) {
 	case "asm":

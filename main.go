@@ -384,10 +384,8 @@ func main() {
 	// every start. With -live-resharding an announced Successor installs
 	// the dual-emit bridging engine.
 	if cfg.AutoConfigEnabled {
-		// BRC-129 derives the control-plane group's prefix from the source
-		// mode, so under SSM the manifest announcer publishes to FF3x. The
-		// default compat value joins the legacy address too, which is what
-		// lets the announcer move without stranding this proxy.
+		// BRC-129 puts the control-plane group on FF0X::B:FFFD (FF05 site,
+		// FF0E global); under SSM the join is (S,G).
 		beaconPrefixes, err := cfg.ManifestBeaconGroupPrefixes()
 		if err != nil {
 			slog.Error("manifest beacon group derivation failed",

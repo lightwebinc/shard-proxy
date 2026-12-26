@@ -29,9 +29,8 @@ import (
 // Listener owns the proxy's manifest-receive socket.
 type Listener struct {
 	// Group is the single group to join. Groups, when non-empty, supersedes
-	// it: during the FF0x->FF3x control-plane transition a proxy joins the
-	// legacy and derived addresses at once, and they share a port, so they
-	// must be two joins on ONE socket. Two sockets on one port would each
+	// it: when -control-group-compat resolves to more than one group, they
+	// share a port, so they must be joins on ONE socket. Two sockets on one port would each
 	// see the other's traffic through IPV6_MULTICAST_ALL and process every
 	// manifest twice.
 	Group    *net.UDPAddr   // FFxx::B:FFFD on the chosen scope

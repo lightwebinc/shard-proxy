@@ -28,7 +28,7 @@ as fallbacks; hard-coded defaults apply when neither is present.
 | `-shard-bits` | `SHARD_BITS` | `2` | Key bit width (1–12 per BRC-129) |
 | `-scope` | `MC_SCOPE` | `site` | Multicast scope: `link` \| `site` \| `org` \| `global` |
 | `-mc-group-id` | `MC_GROUP_ID` | `0x000B` | IANA group-id (bytes 12–13); default = IANA Bitcoin allocation `FF0X::B` |
-| `-source-mode` | `SOURCE_MODE` | `asm` | Multicast addressing model: `asm` (FF0x; default) or `ssm` (FF3x per RFC 4607). SSM derives the prefix via `shard.Prefix(SSM, scope)` → FF35 site / FF3E global; RFC 8815 deprecates ASM at global scope and is rejected. Requires PIM-SSM in the fabric. See [Source-Specific Multicast design](https://github.com/lightwebinc/bsv-multicast/blob/main/DESIGN.md#source-specific-multicast-ssm). |
+| `-source-mode` | `SOURCE_MODE` | `asm` | Multicast addressing model: `asm` (default) or `ssm` ((S,G) joins per RFC 4607). Groups stay in the FF0X::B block: `shard.Prefix(SSM, scope)` → FF05 site / FF0E global; RFC 8815 deprecates ASM at global scope and is rejected. Requires PIM-SSM in the fabric with FF0X::B in its SSM range. See [Source-Specific Multicast design](https://github.com/lightwebinc/bsv-multicast/blob/main/DESIGN.md#source-specific-multicast-ssm). |
 | `-bind-source` | `BIND_SOURCE` | `""` | IPv6 literal every multicast egress socket is bound to (`openEgressSocket`). **Required when `-source-mode=ssm`** and MUST be distinct per replica; anycast/ECMP-shared sources break PIM-SSM RPF. For single-identity deployments use VRRP active-standby. |
 | `-stamp-source` | `STAMP_SOURCE` | `true` | Authoritatively stamp the BRC HashKey from the **observed** packet source IP, overriding any sender-supplied value, so the per-flow identity is the real ingress source. This is what makes own-traffic exclusion per-consumer at a direct/collapsed edge (the proxy sees each consumer's distinct source). Set `false` **only** behind a source-rewriting load balancer, where every consumer would otherwise appear as the LB address and the upstream-supplied HashKey is trusted instead. |
 | `-workers` | `NUM_WORKERS` | `runtime.NumCPU()` | Worker goroutine count (0 = NumCPU) |
@@ -539,8 +539,8 @@ shard-proxy \
   -bind-source  2001:db8::a01 # MUST be unique per replica
 ```
 
-`-source-mode=ssm` switches the data plane to the `FF3x::/32` SSM range
-(FF35 for site scope, FF3E for global per RFC 8815). `-bind-source` is
+`-source-mode=ssm` switches the data plane to `(S,G)` joins on the FF0X::B
+block (FF05 for site scope, FF0E for global per RFC 8815). `-bind-source` is
 mandatory in SSM mode and MUST differ across replicas: anycast or
 ECMP-shared sources break PIM-SSM RPF.
 
@@ -753,33 +753,19 @@ manifests. Matches the shard-manifest daemon's `-port`.
 
 ### `-control-group-compat` / `CONTROL_GROUP_COMPAT` (default: `both`)
 
-Which prefix the control-plane group address (BRC-129 index `0xFFFD`) is
-derived from, during the transition to the conformant one.
-
-BRC-126 and BRC-129 both require the control-plane groups to take the
-source-specific `FF3x` prefix when the fabric runs SSM. A legacy peer derives
-the any-source `FF0x` prefix for the manifest beacon whatever `-source-mode`
-says, even though its data plane derives `FF3x` correctly. Moving to the
-conformant address moves a live group address, and a beacon that lands on the
-wrong group raises no error anywhere: the symptom is silence.
+Which prefix derivation the control-plane group address (BRC-129 index
+`0xFFFD`) uses. The group sits in the FF0X::B block: `FF05::B:FFFD` at site
+scope, `FF0E::B:FFFD` at global scope, joined as `(S,G)` under
+`-source-mode ssm`.
 
 | Value | Behavior |
 |-------|-----------|
-| `asm-only` | Always the any-source prefix, ignoring `-source-mode`. The legacy wire, kept byte for byte. |
-| `both` | Join the legacy and the derived address. **Default**, because this proxy is a receiver on that group. |
-| `derived` | The conformant address per BRC-126 and BRC-129. The end state. |
+| `asm-only` | The scope-table prefix, ignoring `-source-mode`. |
+| `both` | The scope-table and the derived prefix, deduplicated. **Default**. |
+| `derived` | The prefix derived from `-source-mode` and scope per BRC-126 and BRC-129. |
 
-Under `-source-mode asm` all three collapse to one prefix, so the flag does
-nothing in an any-source deployment.
-
-The default is chosen so that upgrading a binary never moves the wire: a
-receiver joins both addresses and hears an un-upgraded and an upgraded sender
-alike. Roll receivers (this proxy, and the listener) first, then the senders
-(retry-endpoint, shard-manifest, whose default is `asm-only`), then set the
-senders to `derived`, then the receivers. Setting a sender to `derived` before
-every receiver is upgraded is the one ordering that silently strands a peer.
-
-The flag is transitional; a conformant deployment runs `derived` everywhere.
+All three resolve to the same single group at site and global scope, in
+either source mode. The flag is kept so existing configs still parse.
 
 ### `-live-resharding` / `LIVE_RESHARDING` (default: `false`)
 
