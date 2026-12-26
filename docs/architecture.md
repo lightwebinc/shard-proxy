@@ -46,10 +46,11 @@ The scope nibble `X` is derived from `(source-mode, scope)` via
 | Mode | Site scope (intra-domain) | Global scope (inter-domain) |
 | ---- | ------------------------- | --------------------------- |
 | ASM  | `FF05::B:idx` (default)   | rejected (RFC 8815)         |
-| SSM  | `FF35::B:idx`             | `FF3E::B:idx`               |
+| SSM  | `FF05::B:idx`             | `FF0E::B:idx`               |
 
-`-source-mode=ssm` switches every data-plane group to the `FF3x::/32`
-range (RFC 4607). The egress socket is bound to `-bind-source`
+`-source-mode=ssm` keeps every data-plane group in the FF0X::B block and
+switches receivers to `(S,G)` joins (RFC 4607); the fabric's PIM-SSM range
+must include FF0X::B (RFC 4604 s2). The egress socket is bound to `-bind-source`
 (a distinct IPv6 per replica) so SSM receivers can pre-declare this
 proxy in their `(S,G)` join calls; anycast / ECMP-shared sources
 break PIM-SSM RPF. See the

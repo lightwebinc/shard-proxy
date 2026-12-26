@@ -379,8 +379,8 @@ func TestLoadSSMSiteScope(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load(ssm,site): %v", err)
 	}
-	if cfg.MCPrefix != 0xFF35 {
-		t.Errorf("SSM/site MCPrefix = %#x, want 0xFF35", cfg.MCPrefix)
+	if cfg.MCPrefix != 0xFF05 {
+		t.Errorf("SSM/site MCPrefix = %#x, want 0xFF05", cfg.MCPrefix)
 	}
 }
 
@@ -390,8 +390,8 @@ func TestLoadSSMGlobalScope(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load(ssm,global): %v", err)
 	}
-	if cfg.MCPrefix != 0xFF3E {
-		t.Errorf("SSM/global MCPrefix = %#x, want 0xFF3E", cfg.MCPrefix)
+	if cfg.MCPrefix != 0xFF0E {
+		t.Errorf("SSM/global MCPrefix = %#x, want 0xFF0E", cfg.MCPrefix)
 	}
 }
 

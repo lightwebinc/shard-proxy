@@ -10,7 +10,7 @@
 //
 // Usage:
 //
-//	latency-sink -iface mc-local -port 9001 -groups ff3e::b:0,ff3e::b:1 \
+//	latency-sink -iface mc-local -port 9001 -groups ff0e::b:0,ff0e::b:1 \
 //	  -source 2001:db8:5::1 -duration 70s -json /tmp/lat.json
 package main
 

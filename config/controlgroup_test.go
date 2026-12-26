@@ -13,20 +13,17 @@ func groupAddr(prefix uint16) string {
 	return shard.GroupAddr(prefix, shard.DefaultGroupID, shard.GroupBeacon).String()
 }
 
-// THE DEFECT. BRC-126 §Beacon Scopes and BRC-129 §Source Mode and Address
-// Range both require the 0xFFFD control groups to take the source-specific
-// FF3x prefix under SSM. Every release before this one derived FF05::B:FFFD
-// whatever -source-mode said, so an SSM fabric, which only forwards
-// ff35::/16 and ff3e::/16, carried beacons on a group outside its own
-// mroute ranges.
-func TestControlGroupPrefixes_SSMUsesSourceSpecificPrefix(t *testing.T) {
+// BRC-126 §Beacon Scopes and BRC-129 §Source Mode and Address Range put the
+// 0xFFFD control groups on FF0X::B under SSM: FF05::B:FFFD at site scope,
+// FF0E::B:FFFD at global scope, joined as (S,G).
+func TestControlGroupPrefixes_SSMUsesFF0XB(t *testing.T) {
 	for _, tc := range []struct {
 		scope string
 		want  uint16
 		addr  string
 	}{
-		{"site", 0xFF35, "ff35::b:fffd"},
-		{"global", 0xFF3E, "ff3e::b:fffd"},
+		{"site", 0xFF05, "ff05::b:fffd"},
+		{"global", 0xFF0E, "ff0e::b:fffd"},
 	} {
 		got, err := ControlGroupPrefixes(ControlGroupDerived, "ssm", tc.scope)
 		if err != nil {
@@ -41,8 +38,7 @@ func TestControlGroupPrefixes_SSMUsesSourceSpecificPrefix(t *testing.T) {
 	}
 }
 
-// ASM is unchanged in every compat mode: there is nothing to derive, so all
-// four scope names keep the prefixes they always had and the flag is inert.
+// Under ASM every compat mode yields the scope-table prefix.
 func TestControlGroupPrefixes_ASMUnchanged(t *testing.T) {
 	for scope, want := range Scopes {
 		for _, compat := range ControlGroupCompatValues {
@@ -58,8 +54,7 @@ func TestControlGroupPrefixes_ASMUnchanged(t *testing.T) {
 	}
 }
 
-// The sender-safe default. "asm-only" must never consult -source-mode: it is
-// the pre-fix wire, kept so an un-upgraded peer is still reachable.
+// "asm-only" never consults -source-mode.
 func TestControlGroupPrefixes_ASMOnlyIgnoresSourceMode(t *testing.T) {
 	got, err := ControlGroupPrefixes(ControlGroupASMOnly, "ssm", "site")
 	if err != nil {
@@ -70,17 +65,15 @@ func TestControlGroupPrefixes_ASMOnlyIgnoresSourceMode(t *testing.T) {
 	}
 }
 
-// The receiver-safe default. "both" under SSM yields the legacy prefix FIRST
-// and the conformant one second, so a listener joins the group an
-// un-upgraded retry endpoint still advertises into as well as the one an
-// upgraded endpoint will move to.
-func TestControlGroupPrefixes_BothSpansTheFlagDay(t *testing.T) {
+// "both" deduplicates: the scope-table and derived prefixes are the same
+// FF0X::B prefix, so it yields one group.
+func TestControlGroupPrefixes_BothIsOneGroup(t *testing.T) {
 	got, err := ControlGroupPrefixes(ControlGroupBoth, "ssm", "site")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0] != 0xFF05 || got[1] != 0xFF35 {
-		t.Fatalf("both under ssm: prefixes = %#04x, want [0xff05 0xff35]", got)
+	if len(got) != 1 || got[0] != 0xFF05 {
+		t.Fatalf("both under ssm: prefixes = %#04x, want [0xff05]", got)
 	}
 }
 
@@ -96,9 +89,7 @@ func TestControlGroupPrefixes_DerivedRejectsScopesWithNoSSMGroup(t *testing.T) {
 	}
 }
 
-// "both" is the receiver-safe default, so it must never turn a binary
-// upgrade into a startup failure: at a scope with no SSM control group it
-// degrades to the any-source prefix alone: today's behaviour exactly.
+// "both" at a scope with no SSM control group yields the scope-table prefix.
 func TestControlGroupPrefixes_BothDegradesWhereNoSSMGroupExists(t *testing.T) {
 	for scope, want := range map[string]uint16{"link": 0xFF02, "org": 0xFF08} {
 		got, err := ControlGroupPrefixes(ControlGroupBoth, "ssm", scope)
@@ -140,13 +131,3 @@ func TestControlGroupPrefixes_MatchesSharedHelper(t *testing.T) {
 		}
 	}
 }
-
-// A second, separate defect the same helper closes. BRC-127 subtree group
-// announcements sit on control-plane index 0xFFFC, so BRC-129's prefix rule
-// covers them too, but here the SENDER was already conformant
-// (shard-proxy emits via its -source-mode-derived prefix), so an FF0x-only
-// join meant no announcement ever arrived on an SSM fabric. Not a flag day:
-// a live mismatch.
-
-// The default joins both, so a listener works against a proxy on either
-// prefix without the operator having to know which.
