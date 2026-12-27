@@ -33,7 +33,7 @@ type Listener struct {
 	// share a port, so they must be joins on ONE socket. Two sockets on one port would each
 	// see the other's traffic through IPV6_MULTICAST_ALL and process every
 	// manifest twice.
-	Group    *net.UDPAddr   // FFxx::B:FFFD on the chosen scope
+	Group    *net.UDPAddr   // FF0X::B:FFFD on the chosen scope
 	Groups   []*net.UDPAddr // optional; all share Group's port
 	Iface    *net.Interface // multicast-egress iface (must support recv)
 	Sources  []netip.Addr   // empty ⇒ ASM; non-empty ⇒ SSM bootstrap.beacon ∪ bootstrap.manifest
