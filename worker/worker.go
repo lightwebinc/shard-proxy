@@ -186,10 +186,14 @@ func (w *Worker) Run(listenAddr string, listenPort int, done <-chan struct{}) er
 		}
 	}
 
-	sa := &unix.SockaddrInet6{Port: listenPort}
+	sa, err := bindSockaddr(listenAddr, listenPort)
+	if err != nil {
+		_ = unix.Close(fd)
+		return fmt.Errorf("worker %d: %w", w.id, err)
+	}
 	if err := unix.Bind(fd, sa); err != nil {
 		_ = unix.Close(fd)
-		return fmt.Errorf("worker %d: bind :%d: %w", w.id, listenPort, err)
+		return fmt.Errorf("worker %d: bind %s:%d: %w", w.id, listenAddr, listenPort, err)
 	}
 
 	// Wrap the raw fd in a net.PacketConn for idiomatic Read/Write calls.

@@ -224,7 +224,7 @@ func Load() (*Config, error) {
 	c := &Config{}
 
 	flag.StringVar(&c.ListenAddr, "listen", envStr("LISTEN_ADDR", "[::]"),
-		"ingress bind address (without port)")
+		"bind address (without port) of every ingress listener, UDP and TCP; [::] = every address")
 	flag.IntVar(&c.UDPListenPort, "udp-listen-port", envInt("UDP_LISTEN_PORT", 8725),
 		"UDP listen port for incoming BSV BRC-124/BRC-128 transaction frames")
 	flag.IntVar(&c.TCPListenPort, "tcp-listen-port", envInt("TCP_LISTEN_PORT", 0),
