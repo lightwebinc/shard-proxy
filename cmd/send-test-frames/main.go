@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/lightwebinc/shard-common/frame"
+	"github.com/lightwebinc/shard-common/objfmt"
 	"github.com/lightwebinc/shard-common/shard"
 )
 
@@ -77,17 +78,25 @@ func main() {
 	if *blockAnnounce {
 		fmt.Printf("sending BRC-131 BlockAnnounce to %s  count=%d\n\n", *addr, *count)
 		for i := 0; *count == 0 || i < *count; i++ {
-			// Build a minimal BlockAnnounce payload: 80B header + 32B coinbase + 4B subtree count.
+			// Build a minimal BRC-144 block body, which a BRC-131 announce
+			// carries verbatim: 80B header, TransactionCount, SizeInBytes and
+			// SubtreeCount (uint64 BE each), no subtree roots, the inline
+			// coinbase, Height and an empty coinbase BUMP.
 			var blockHeader [80]byte
 			binary.BigEndian.PutUint32(blockHeader[0:4], 0x20000000)  // version
 			binary.BigEndian.PutUint32(blockHeader[76:80], uint32(i)) // nonce = sequence
-			var coinbaseTxID [32]byte
-			coinbaseTxID[0] = byte(i)
-			announce := &frame.BlockAnnouncePayload{
-				Header:       blockHeader,
-				CoinbaseTxID: coinbaseTxID,
+			coinbase := minimalCoinbase(byte(i))
+			announceBuf := make([]byte, 0, objfmt.BlockPrefixSize+len(coinbase)+16)
+			announceBuf = append(announceBuf, blockHeader[:]...)
+			announceBuf = binary.BigEndian.AppendUint64(announceBuf, 1)                     // TransactionCount
+			announceBuf = binary.BigEndian.AppendUint64(announceBuf, uint64(len(coinbase))) // SizeInBytes
+			announceBuf = binary.BigEndian.AppendUint64(announceBuf, 0)                     // SubtreeCount
+			announceBuf = append(announceBuf, coinbase...)
+			announceBuf = binary.BigEndian.AppendUint64(announceBuf, uint64(i)) // Height
+			announceBuf = binary.BigEndian.AppendUint64(announceBuf, 0)         // CoinbaseBUMPLen
+			if n, err := objfmt.BlockSize(announceBuf); err != nil || n != len(announceBuf) {
+				log.Fatalf("block body %d: size %d of %d: %v", i, n, len(announceBuf), err)
 			}
-			announceBuf := frame.EncodeBlockAnnounce(announce)
 
 			// ContentID = SHA256d of block header (simulated block hash).
 			contentID := sha256dOf(blockHeader[:])
@@ -182,7 +191,7 @@ func sendFragments(conn net.Conn, txID [32]byte, payload []byte, dataSize int, s
 			end = len(payload)
 		}
 		fragData := payload[start:end]
-		n, err := frame.EncodeFragment(buf, txID, subID, 0xDEADBEEF01020304, seqBase+uint64(i), origLen, uint16(i), uint16(k), 0, fragData)
+		n, err := frame.EncodeFragment(buf, txID, subID, 0xDEADBEEF01020304, seqBase+uint64(i), origLen, uint16(i), uint16(k), 0, 0, fragData)
 		if err != nil {
 			log.Fatalf("EncodeFragment: %v", err)
 		}
@@ -209,4 +218,19 @@ func sendFrame(conn net.Conn, e *shard.Engine, f *frame.Frame, buf []byte, seq i
 	if interval > 0 {
 		time.Sleep(interval)
 	}
+}
+
+// minimalCoinbase returns the smallest well-formed transaction: one input
+// spending the null outpoint, one output with an empty script. tag makes each
+// one distinct.
+func minimalCoinbase(tag byte) []byte {
+	tx := []byte{1, 0, 0, 0, 1} // version, one input
+	tx = append(tx, make([]byte, 32)...)
+	tx = append(tx, 0xff, 0xff, 0xff, 0xff) // null outpoint index
+	tx = append(tx, 1, tag)                 // one-byte script
+	tx = append(tx, 0xff, 0xff, 0xff, 0xff) // sequence
+	tx = append(tx, 1)                      // one output
+	tx = append(tx, make([]byte, 8)...)     // value 0
+	tx = append(tx, 0)                      // empty script
+	return append(tx, 0, 0, 0, 0)           // lock time
 }

@@ -1072,6 +1072,7 @@ func (fw *Forwarder) fragment(egr *Egress, f *frame.Frame, ip [16]byte, groupIdx
 			uint16(i),
 			fragTotal,
 			0, // OrigFrameVer: 0 = default to FrameVerV2
+			0, // byte 7: reserved in a transaction frame
 			fragData,
 		)
 		if err != nil {
@@ -1295,6 +1296,7 @@ func (fw *Forwarder) fragmentBlock(egr *Egress, raw []byte, bf *frame.BlockFrame
 			uint16(i),
 			fragTotal,
 			frame.FrameVerV4, // OrigFrameVer: V4 block control
+			raw[7],           // byte 7: BlockMsgType, so the reassembler rebuilds the V4 header
 			fragData,
 		)
 		if err != nil {
@@ -1302,10 +1304,6 @@ func (fw *Forwarder) fragmentBlock(egr *Egress, raw []byte, bf *frame.BlockFrame
 			egr.pool.Put(bufPtr)
 			continue
 		}
-
-		// Write BlockMsgType into the Reserved byte (offset 7) so the
-		// reassembler can reconstruct the full V4 header.
-		buf[7] = raw[7]
 
 		egr.EnqueueCacheablePooled(buf[:n], addr, "block_control", workerID, bufPtr)
 	}
@@ -1460,6 +1458,7 @@ func (fw *Forwarder) fragmentSubtreeData(egr *Egress, raw []byte, sf *frame.Subt
 			uint16(i),
 			fragTotal,
 			frame.FrameVerV5, // OrigFrameVer: V5 subtree data
+			raw[7],           // byte 7: MsgType, so the reassembler rebuilds the V5 header
 			fragData,
 		)
 		if err != nil {
@@ -1467,10 +1466,6 @@ func (fw *Forwarder) fragmentSubtreeData(egr *Egress, raw []byte, sf *frame.Subt
 			egr.pool.Put(bufPtr)
 			continue
 		}
-
-		// Write MsgType into byte 7 so the reassembler can reconstruct
-		// the full V5 header (same pattern as fragmentBlock / BRC-131).
-		buf[7] = raw[7]
 
 		egr.EnqueueCacheablePooled(buf[:n], addr, "subtree_data", workerID, bufPtr)
 	}

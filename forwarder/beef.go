@@ -590,7 +590,9 @@ func (fw *Forwarder) encodeBEEFFragment(buf []byte, bf *frame.BEEFFrame, i, k in
 	payload := bf.Payload
 	start := i * fw.fragDataSize
 	end := min(start+fw.fragDataSize, len(payload))
-	n, err := frame.EncodeFragment(
+	// DeliverCount rides in the fragment header's byte 7, the slot the block
+	// and subtree paths use for their MsgType.
+	return frame.EncodeFragment(
 		buf,
 		bf.ContentID,
 		bf.TopicID,
@@ -600,15 +602,9 @@ func (fw *Forwarder) encodeBEEFFragment(buf []byte, bf *frame.BEEFFrame, i, k in
 		uint16(i),
 		uint16(k),
 		frame.FrameVerV9,
+		bf.DeliverCount,
 		payload[start:end],
 	)
-	if err != nil {
-		return 0, err
-	}
-	// Carry DeliverCount through the fragment header's byte 7, the same
-	// slot the block and subtree paths use for their MsgType.
-	buf[7] = bf.DeliverCount
-	return n, nil
 }
 
 // BEEFAdmission is a prepared record [Forwarder.AdmitBEEF] admitted for a
