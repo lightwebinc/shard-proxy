@@ -721,7 +721,7 @@ it.
 ### `-manifest-consumer-enabled` / `MANIFEST_CONSUMER_ENABLED` (default: `false`)
 
 Master switch. When true, the proxy opens an IPv6 multicast socket on
-the beacon group (FFxx::B:FFFD) on the configured scope, decodes
+the beacon group (`FF0X::B:FFFD`) on the configured scope, decodes
 incoming ShardManifest datagrams (MsgType 0x40; non-manifest MsgTypes
 are silently dropped), and runs the manifest evaluator on a 1 s tick.
 

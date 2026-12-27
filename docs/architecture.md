@@ -471,7 +471,7 @@ Shutdown proceeds in two phases when `SIGINT` or `SIGTERM` is received:
 
 Off by default; enabled with `-manifest-consumer-enabled`. When on, the
 proxy opens a **dedicated beacon-receive socket** on the beacon group
-(`FFxx::B:FFFD`; unlike the listener, the proxy is not otherwise a
+(`FF0X::B:FFFD`; unlike the listener, the proxy is not otherwise a
 multicast subscriber), decodes BRC-139 ShardManifest datagrams into the
 shared `shard-common/manifest` `Registry`, and runs the `Evaluator` on a
 1 s tick. Adoption requires `≥ -pilot-quorum` distinct `Authoritative`
