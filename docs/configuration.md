@@ -7,7 +7,7 @@ as fallbacks; hard-coded defaults apply when neither is present.
 
 | Flag | Env var | Default | Description |
 |------|---------|---------|-------------|
-| `-listen` | `LISTEN_ADDR` | `[::]` | Bind address (without port) of the TCP listeners: `-tcp-listen-port` and the subtree, block and BEEF lanes. The UDP workers bind the wildcard address whatever this is set to |
+| `-listen` | `LISTEN_ADDR` | `[::]` | Bind address (without port) of every ingress listener: the UDP workers (`-udp-listen-port`), `-tcp-listen-port` and the subtree, block and BEEF lanes. `[::]` or empty is every address; an IPv4 address binds IPv4 only |
 | `-udp-listen-port` | `UDP_LISTEN_PORT` | `8725` | UDP transaction ingress: **framed** (BRC-124/128/legacy BRC-12), **bare** header-stripped transactions, or a **BEEF submission record** (leading `0xBEEF` tag), auto-detected from the leading bytes (one submission per datagram). See [Transaction ingress](architecture.md#transaction-ingress-framed-bare-and-ef-native) |
 | `-tcp-listen-port` | `TCP_LISTEN_PORT` | `0` | TCP ingress port (0 = disabled). TCP is the standard submission transport: an acknowledged stream, where UDP gives a submitter no retransmit and no acknowledgement |
 | `-subtree-listen-port` | `SUBTREE_LISTEN_PORT` | `0` | TCP port accepting BRC-143 subtree push frames (privileged; bind tunnel-side; standard 8726; 0 = disabled) |
