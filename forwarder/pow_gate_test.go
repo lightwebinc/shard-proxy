@@ -16,7 +16,7 @@ import (
 func minedAnnouncePayload(t *testing.T) []byte {
 	t.Helper()
 	const regtestBits = 0x207fffff
-	payload := make([]byte, frame.BlockAnnounceMinPayload) // 80 + 32 + 4
+	payload := make([]byte, frame.BlockHeaderSize+36) // the header and a short body
 	binary.LittleEndian.PutUint32(payload[72:76], regtestBits)
 	for nonce := uint32(0); nonce < 1_000_000; nonce++ {
 		binary.LittleEndian.PutUint32(payload[76:80], nonce)
@@ -32,7 +32,7 @@ func TestProcessBlock_PoWGate(t *testing.T) {
 	src := &net.UDPAddr{IP: net.ParseIP("::1"), Port: 1}
 	valid := buildBlockBufForwarder(t, 0xA1, minedAnnouncePayload(t))
 	// Garbage header: nBits = 0 ⇒ target 0 ⇒ no hash can satisfy it.
-	junk := buildBlockBufForwarder(t, 0xA2, make([]byte, frame.BlockAnnounceMinPayload))
+	junk := buildBlockBufForwarder(t, 0xA2, make([]byte, frame.BlockHeaderSize+36))
 
 	t.Run("gate_off_forwards_anything", func(t *testing.T) {
 		fw := makeForwarder()
