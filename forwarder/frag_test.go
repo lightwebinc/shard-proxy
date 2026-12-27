@@ -70,7 +70,7 @@ func TestFragment_FragmentCount(t *testing.T) {
 	var encoded [][]byte
 	origEmit := func(buf []byte, txID [32]byte, subID [32]byte, hk, seq uint64, origLen uint32, idx, total uint16, data []byte) {
 		b := make([]byte, frame.HeaderSizeV3+len(data))
-		if _, err := frame.EncodeFragment(b, txID, subID, hk, seq, origLen, idx, total, 0, data); err != nil {
+		if _, err := frame.EncodeFragment(b, txID, subID, hk, seq, origLen, idx, total, 0, 0, data); err != nil {
 			return
 		}
 		encoded = append(encoded, b)
@@ -100,7 +100,7 @@ func TestFragment_FragmentCount(t *testing.T) {
 		if end > len(payload) {
 			end = len(payload)
 		}
-		n, err := frame.EncodeFragment(buf, txID, subID, uint64(i+10), uint64(i+1), origPayloadLen, uint16(i), 3, 0, payload[start:end])
+		n, err := frame.EncodeFragment(buf, txID, subID, uint64(i+10), uint64(i+1), origPayloadLen, uint16(i), 3, 0, 0, payload[start:end])
 		if err != nil {
 			t.Fatalf("EncodeFragment fragment %d: %v", i, err)
 		}
@@ -141,7 +141,7 @@ func TestFragment_LastFragmentSmaller(t *testing.T) {
 
 	// Encode last fragment manually.
 	lastData := payload[fragDataSize*2:]
-	n, err := frame.EncodeFragment(buf, txID, subID, 1, 3, origLen, 2, 3, 0, lastData)
+	n, err := frame.EncodeFragment(buf, txID, subID, 1, 3, origLen, 2, 3, 0, 0, lastData)
 	if err != nil {
 		t.Fatalf("EncodeFragment: %v", err)
 	}
@@ -172,7 +172,7 @@ func TestFragment_TxIDPreserved(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		start := i * fragDataSize
 		end := start + fragDataSize
-		n, _ := frame.EncodeFragment(buf, txID, subID, 1, uint64(i+1), uint32(len(payload)), uint16(i), 2, 0, payload[start:end])
+		n, _ := frame.EncodeFragment(buf, txID, subID, 1, uint64(i+1), uint32(len(payload)), uint16(i), 2, 0, 0, payload[start:end])
 		ff, _ := frame.DecodeFragment(buf[:n])
 		if ff.TxID != txID {
 			t.Errorf("fragment %d: TxID mismatch", i)
@@ -318,6 +318,47 @@ func TestFragNoDatagramExceedsPathMTU(t *testing.T) {
 		})
 		if emitted == 0 {
 			t.Errorf("payload=%d emitted no datagrams at all", payLen)
+		}
+	}
+}
+
+// TestFragmentByte7 checks byte 7 of the fragment header, which the encoder
+// now takes as an argument: reserved (0) for a transaction fragment, the
+// MsgType for a block control fragment, and DeliverCount for a BEEF object.
+func TestFragmentByte7(t *testing.T) {
+	fw := makeFragForwarder(1500)
+	buf := make([]byte, 1500)
+	var id, sub [32]byte
+
+	if _, err := frame.EncodeFragment(buf, id, sub, 1, 1, 4000, 0, 3, 0, 0, make([]byte, 100)); err != nil {
+		t.Fatal(err)
+	}
+	if buf[6] != frame.FrameVerV3 || buf[7] != 0 {
+		t.Errorf("transaction fragment: version %#x byte 7 %#x, want %#x and 0", buf[6], buf[7], frame.FrameVerV3)
+	}
+
+	if _, err := frame.EncodeFragment(buf, id, sub, 1, 1, 4000, 0, 3, frame.FrameVerV4, frame.BlockMsgAnnounce, make([]byte, 100)); err != nil {
+		t.Fatal(err)
+	}
+	if buf[7] != frame.BlockMsgAnnounce {
+		t.Errorf("block fragment: byte 7 %#x, want %#x", buf[7], frame.BlockMsgAnnounce)
+	}
+
+	bf := &frame.BEEFFrame{DeliverCount: 5, Payload: make([]byte, 3*fw.fragDataSize)}
+	for i := 0; i < 3; i++ {
+		n, err := fw.encodeBEEFFragment(buf, bf, i, 3, 7, uint64(i+1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if buf[7] != 5 {
+			t.Errorf("BEEF fragment %d: byte 7 %d, want DeliverCount 5", i, buf[7])
+		}
+		ff, err := frame.DecodeFragment(buf[:n])
+		if err != nil {
+			t.Fatalf("decode fragment %d: %v", i, err)
+		}
+		if ff.OrigFrameVer != frame.FrameVerV9 {
+			t.Errorf("BEEF fragment %d: original version %#x, want %#x", i, ff.OrigFrameVer, frame.FrameVerV9)
 		}
 	}
 }
